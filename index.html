@@ -7,22 +7,24 @@
 <title>miniHub GPS Map</title>
 <link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
 <style>
-:root{--blue:#1a73e8;--ink:#202124;--muted:#5f6368;--line:#dadce0}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:Arial,Helvetica,sans-serif;color:var(--ink);overflow:hidden}
-#map{position:absolute;inset:0;background:#e8eaed}
+:root{--bg:#f7f9fc;--panel:#fff;--ink:#202124;--muted:#5f6368;--line:#dadce0;--blue:#1a73e8}
+[data-theme="dark"]{--bg:#121212;--panel:#1e1e1e;--ink:#e3e3e3;--muted:#9aa0a6;--line:#3c4043;--blue:#8ab4f8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+#map{position:absolute;inset:0;background:var(--bg)}
 #topbar{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;gap:10px;align-items:center;pointer-events:none}
-.searchbox,.panel{background:#fff;box-shadow:0 2px 10px #0002;border:1px solid #00000010;border-radius:12px}
+.searchbox,.panel{background:var(--panel);box-shadow:0 2px 10px #0002;border:1px solid var(--line);border-radius:12px}
 .searchbox{height:48px;display:flex;align-items:center;padding:0 12px;gap:8px;flex:1;max-width:540px;pointer-events:auto}
-.searchbox input{border:0;outline:0;font-size:14px;flex:1;min-width:0}
-#status{font-size:12px;color:var(--muted);white-space:nowrap;background:#ffffffed;padding:8px 10px;border-radius:8px;box-shadow:0 1px 5px #0002}
+.searchbox input{border:0;outline:0;font-size:14px;flex:1;min-width:0;background:transparent;color:var(--ink)}
+#status{font-size:12px;color:var(--muted);white-space:nowrap;background:var(--panel);padding:8px 10px;border-radius:8px;box-shadow:0 1px 5px #0002;border:1px solid var(--line)}
 #side{position:absolute;z-index:5;top:76px;left:14px;width:285px;max-height:calc(100% - 92px);overflow:auto;padding:15px;pointer-events:auto}
-.panel h2{font-size:16px;margin:0 0 12px}.section{padding:12px 0;border-top:1px solid #eee}.section:first-of-type{border-top:0}
-button{font:inherit;border:0;border-radius:8px;padding:10px 12px;background:#f1f3f4;color:#202124;cursor:pointer}
-button.primary{background:var(--blue);color:white}button:hover{filter:brightness(.97)}button:disabled{opacity:.5;cursor:not-allowed}
+.panel h2{font-size:16px;margin:0 0 12px;color:var(--ink)}.section{padding:12px 0;border-top:1px solid var(--line)}.section:first-of-type{border-top:0}
+button{font:inherit;border:0;border-radius:8px;padding:10px 12px;background:var(--line);color:var(--ink);cursor:pointer}
+button.primary{background:var(--blue);color:white}button:hover{filter:brightness(.95)}button:disabled{opacity:.5;cursor:not-allowed}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1}
-.small{font-size:12px;color:var(--muted);line-height:1.45}.metric{font-size:22px;font-weight:600}.metric-label{font-size:11px;color:var(--muted)}
-#locate{position:absolute;z-index:5;right:18px;bottom:104px;width:48px;height:48px;border-radius:50%;font-size:20px;background:white;box-shadow:0 2px 8px #0003}
-#bottom{position:absolute;z-index:4;bottom:14px;left:14px;background:#ffffffed;border-radius:8px;padding:7px 10px;font-size:11px;color:#555;box-shadow:0 1px 5px #0002;max-width:calc(100% - 100px)}
+.small{font-size:12px;color:var(--muted);line-height:1.45}.metric{font-size:22px;font-weight:600;color:var(--ink)}.metric-label{font-size:11px;color:var(--muted)}
+#locate{position:absolute;z-index:5;right:18px;bottom:104px;width:48px;height:48px;border-radius:50%;font-size:20px;background:var(--panel);color:var(--ink);box-shadow:0 2px 8px #0003;border:1px solid var(--line)}
+#theme-toggle{position:absolute;z-index:5;right:18px;bottom:162px;width:48px;height:48px;border-radius:50%;font-size:18px;background:var(--panel);color:var(--ink);box-shadow:0 2px 8px #0003;border:1px solid var(--line)}
+#bottom{position:absolute;z-index:4;bottom:14px;left:14px;background:var(--panel);border-radius:8px;padding:7px 10px;font-size:11px;color:var(--muted);box-shadow:0 1px 5px #0002;max-width:calc(100% - 100px);border:1px solid var(--line)}
 #toast{position:absolute;z-index:10;left:50%;bottom:70px;transform:translateX(-50%);background:#202124;color:white;padding:10px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
 #toast.show{opacity:1}
 .maplibregl-ctrl-group{border-radius:10px!important;overflow:hidden;box-shadow:0 2px 8px #0003!important}
@@ -50,19 +52,20 @@ button.primary{background:var(--blue);color:white}button:hover{filter:brightness
   </div>
   <div class="section">
     <div class="row"><button id="save">Export route</button><button id="clear">Clear trail</button></div>
-    <p class="small" id="routeinfo">Route points are saved locally in this browser. Map tiles are not deliberately stored by this app.</p>
+    <p class="small" id="routeinfo">Route points are saved locally in this browser.</p>
   </div>
   <div class="section">
     <div class="small"><b>Current position</b><br><span id="position">Not available</span></div>
-    <div class="small" style="margin-top:8px"><b>Map provider</b>: MapLibre demo style</div>
+    <div class="small" style="margin-top:8px"><b>Map provider</b>: Carto Positron</div>
   </div>
   <div class="section small">
-    Map display: MapLibre GL JS. Map data/style: MapLibre demo tiles. The demo style is intended for testing and may have availability or usage limits; choose a production tile provider before wider public use.
+    Map display: MapLibre GL JS. Map data & style: Carto & OpenStreetMap contributors.
     GPS requires HTTPS (or localhost) and your permission.
   </div>
 </div>
+<button id="theme-toggle" title="Toggle dark/light theme" aria-label="Toggle dark/light theme">🌓</button>
 <button id="locate" title="Go to my location" aria-label="Go to my location">◎</button>
-<div id="bottom">MapLibre GL JS · Drag to move · Scroll to zoom · Map data attribution appears on the map</div>
+<div id="bottom">MapLibre GL JS · Drag to move · Scroll to zoom</div>
 <div id="toast"></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 <script>
@@ -105,20 +108,27 @@ function gpsError(err){
 }
 $('start').onclick=()=>{
  if(!navigator.geolocation){toast('Geolocation is not supported by this browser');return}
- if(!window.isSecureContext){toast('GPS needs HTTPS or localhost. Publish this page on GitHub Pages.');return}
+ if(!window.isSecureContext){toast('GPS needs HTTPS or localhost.');return}
  tracking=true;$('start').disabled=true;$('stop').disabled=false;$('gpsstatus').textContent='Waiting for GPS…';
  watchId=navigator.geolocation.watchPosition(updatePosition,gpsError,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 };
 $('stop').onclick=()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;tracking=false;$('start').disabled=false;$('stop').disabled=true;$('gpsstatus').textContent='Tracking stopped'};
 $('locate').onclick=()=>{if(lastPos)map.flyTo({center:[lastPos.lon,lastPos.lat],zoom:Math.max(map.getZoom(),16)});else toast('Start tracking to find your location')};
+$('theme-toggle').onclick=()=>{
+ const current=document.documentElement.getAttribute('data-theme');
+ const next=current==='dark'?'light':'dark';
+ document.documentElement.setAttribute('data-theme',next);
+ localStorage.setItem('minihub-theme',next);
+};
+if(localStorage.getItem('minihub-theme')==='dark'){document.documentElement.setAttribute('data-theme','dark')}
 $('go').onclick=()=>{const m=$('coords').value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);if(!m){toast('Enter coordinates as latitude, longitude');return}const lat=+m[1],lon=+m[2];if(Math.abs(lat)>90||Math.abs(lon)>180){toast('Coordinates are out of range');return}map.flyTo({center:[lon,lat],zoom:15});toast('Moved to selected coordinates')};
 $('coords').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 $('clear').onclick=()=>{if(!confirm('Clear the recorded route from this browser?'))return;points=[];trip=0;lastPos=null;if(marker){marker.remove();marker=null}$('distance').textContent='0.00';$('speed').textContent='—';$('position').textContent='Not available';$('routeinfo').textContent='Trail cleared';saveState();updateRoute()};
 $('save').onclick=()=>{if(!points.length){toast('There is no route to export yet');return}const blob=new Blob([JSON.stringify({savedAt:new Date().toISOString(),points,tripKm:trip},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='minihub-gps-route-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Route exported as JSON')};
-if(!window.maplibregl){$('status').textContent='Map library failed to load';toast('Could not load MapLibre. Check your internet connection.');return}
+if(!window.maplibregl){$('status').textContent='Map library failed to load';toast('Could not load MapLibre.');return}
 map=new maplibregl.Map({
  container:'map',
- style:'https://demotiles.maplibre.org/style.json',
+ style:'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
  center:[77.2090,28.6139],
  zoom:12,
  attributionControl:true
