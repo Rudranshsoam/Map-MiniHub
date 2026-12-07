@@ -1,151 +1,281 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7f9fc">
-<title>miniHub GPS Map</title>
-<link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
-<style>
-:root{--bg:#f7f9fc;--panel:#fff;--ink:#202124;--muted:#5f6368;--line:#dadce0;--blue:#1a73e8}
-[data-theme="dark"]{--bg:#121212;--panel:#1e1e1e;--ink:#e3e3e3;--muted:#9aa0a6;--line:#3c4043;--blue:#8ab4f8}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
-#map{position:absolute;inset:0;background:var(--bg)}
-#topbar{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;gap:10px;align-items:center;pointer-events:none}
-.searchbox,.panel{background:var(--panel);box-shadow:0 2px 10px #0002;border:1px solid var(--line);border-radius:12px}
-.searchbox{height:48px;display:flex;align-items:center;padding:0 12px;gap:8px;flex:1;max-width:540px;pointer-events:auto}
-.searchbox input{border:0;outline:0;font-size:14px;flex:1;min-width:0;background:transparent;color:var(--ink)}
-#status{font-size:12px;color:var(--muted);white-space:nowrap;background:var(--panel);padding:8px 10px;border-radius:8px;box-shadow:0 1px 5px #0002;border:1px solid var(--line)}
-#side{position:absolute;z-index:5;top:76px;left:14px;width:285px;max-height:calc(100% - 92px);overflow:auto;padding:15px;pointer-events:auto}
-.panel h2{font-size:16px;margin:0 0 12px;color:var(--ink)}.section{padding:12px 0;border-top:1px solid var(--line)}.section:first-of-type{border-top:0}
-button{font:inherit;border:0;border-radius:8px;padding:10px 12px;background:var(--line);color:var(--ink);cursor:pointer}
-button.primary{background:var(--blue);color:white}button:hover{filter:brightness(.95)}button:disabled{opacity:.5;cursor:not-allowed}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1}
-.small{font-size:12px;color:var(--muted);line-height:1.45}.metric{font-size:22px;font-weight:600;color:var(--ink)}.metric-label{font-size:11px;color:var(--muted)}
-#locate{position:absolute;z-index:5;right:18px;bottom:104px;width:48px;height:48px;border-radius:50%;font-size:20px;background:var(--panel);color:var(--ink);box-shadow:0 2px 8px #0003;border:1px solid var(--line)}
-#theme-toggle{position:absolute;z-index:5;right:18px;bottom:162px;width:48px;height:48px;border-radius:50%;font-size:18px;background:var(--panel);color:var(--ink);box-shadow:0 2px 8px #0003;border:1px solid var(--line)}
-#bottom{position:absolute;z-index:4;bottom:14px;left:14px;background:var(--panel);border-radius:8px;padding:7px 10px;font-size:11px;color:var(--muted);box-shadow:0 1px 5px #0002;max-width:calc(100% - 100px);border:1px solid var(--line)}
-#toast{position:absolute;z-index:10;left:50%;bottom:70px;transform:translateX(-50%);background:#202124;color:white;padding:10px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
-#toast.show{opacity:1}
-.maplibregl-ctrl-group{border-radius:10px!important;overflow:hidden;box-shadow:0 2px 8px #0003!important}
-.maplibregl-ctrl-bottom-right{margin:0 8px 8px 0}
-.gps-marker{width:20px;height:20px;border-radius:50%;background:#4285f4;border:3px solid white;box-shadow:0 1px 6px #0005;position:relative}
-.gps-marker:after{content:"";position:absolute;inset:-10px;border-radius:50%;background:#4285f433;z-index:-1}
-@media(max-width:700px){#side{width:min(285px,calc(100% - 28px));top:72px}#status{display:none}#topbar{top:10px;left:10px;right:10px}.searchbox{max-width:none}#bottom{left:10px;bottom:10px}}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>miniHub Maps</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <style>
+    :root {
+      --ink:#17212b; --muted:#667382; --panel:rgba(255,255,255,.97);
+      --line:#e2e7ec; --accent:#2678d4; --shadow:0 8px 28px rgba(20,35,50,.16);
+    }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; font-family:Inter,system-ui,Segoe UI,Arial,sans-serif; background:#e9edf0; color:var(--ink); }
+    #map { position:absolute; inset:0; }
+    .search-wrap {
+      position:absolute; z-index:5; top:14px; left:14px; width:min(390px,calc(100% - 82px));
+    }
+    .searchbar {
+      height:52px; display:flex; align-items:center; gap:10px; padding:0 15px;
+      background:var(--panel); border:1px solid rgba(20,35,50,.10); border-radius:15px;
+      box-shadow:var(--shadow);
+    }
+    .brand-mark { width:28px; height:28px; border-radius:9px; display:grid; place-items:center; background:#eaf3fc; color:#246eb8; flex:none; }
+    #query { border:0; outline:0; background:transparent; color:var(--ink); font:500 15px inherit; font-size:15px; width:100%; min-width:0; }
+    #query::placeholder { color:#8994a1; }
+    #clear { display:none; border:0; background:transparent; color:#687584; font-size:21px; cursor:pointer; padding:2px 4px; }
+    #results {
+      display:none; margin-top:8px; background:var(--panel); border:1px solid rgba(20,35,50,.10);
+      border-radius:14px; box-shadow:var(--shadow); overflow:hidden; max-height:min(55vh,390px); overflow-y:auto;
+    }
+    .result { width:100%; border:0; border-bottom:1px solid #edf0f3; background:transparent; padding:12px 14px; display:flex; gap:11px; text-align:left; cursor:pointer; color:var(--ink); }
+    .result:last-child { border-bottom:0; }
+    .result:hover,.result:focus { background:#f1f6fb; outline:0; }
+    .pin { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; flex:none; background:#edf4fb; color:#2b73b9; }
+    .r-title { font-size:14px; font-weight:650; line-height:1.3; }
+    .r-sub { margin-top:3px; color:var(--muted); font-size:12px; line-height:1.35; }
+    .status { padding:13px 15px; color:var(--muted); font-size:13px; }
+    .map-actions { position:absolute; z-index:4; right:14px; bottom:28px; display:flex; flex-direction:column; gap:9px; }
+    .map-btn { width:46px; height:46px; border:1px solid rgba(20,35,50,.12); border-radius:14px; background:var(--panel); color:#263746; box-shadow:var(--shadow); font-size:19px; cursor:pointer; display:grid; place-items:center; }
+    .map-btn:hover { background:#f2f7fc; }
+    #route-card {
+      display:none; position:absolute; z-index:5; left:14px; bottom:18px; width:min(370px,calc(100% - 82px));
+      background:var(--panel); border:1px solid rgba(20,35,50,.10); border-radius:15px; padding:14px 15px; box-shadow:var(--shadow);
+    }
+    #route-title { font-size:14px; font-weight:700; }
+    #route-meta { margin-top:5px; font-size:12px; color:var(--muted); }
+    .route-actions { display:flex; gap:8px; margin-top:11px; }
+    .action { border:0; border-radius:10px; padding:9px 12px; font-weight:650; font-size:13px; cursor:pointer; }
+    .primary { background:#2678d4; color:white; }
+    .secondary { background:#edf1f5; color:#344454; }
+    .attribution-note { position:absolute; z-index:3; left:8px; bottom:4px; font-size:10px; color:#45515d; background:rgba(255,255,255,.78); padding:2px 5px; border-radius:4px; }
+    .toast { display:none; position:absolute; z-index:7; top:78px; left:50%; transform:translateX(-50%); max-width:calc(100% - 30px); background:#17212b; color:#fff; border-radius:10px; padding:10px 13px; font-size:12px; box-shadow:var(--shadow); }
+    .maplibregl-ctrl-group { border:0!important; border-radius:12px!important; overflow:hidden; box-shadow:var(--shadow)!important; }
+    .maplibregl-ctrl-attrib { font-size:10px!important; }
+    @media(max-width:600px) {
+      .search-wrap { top:10px; left:10px; width:calc(100% - 72px); }
+      .searchbar { height:48px; border-radius:14px; }
+      .map-actions { right:10px; bottom:22px; }
+      .map-btn { width:43px; height:43px; }
+      #route-card { left:10px; bottom:12px; width:calc(100% - 70px); }
+    }
+  </style>
 </head>
 <body>
-<div id="map" aria-label="Interactive GPS map"></div>
-<div id="topbar">
-  <div class="searchbox"><span>⌕</span><input id="coords" placeholder="Enter coordinates: 28.6139, 77.2090" aria-label="Search coordinates"><button id="go">Go</button></div>
-  <span id="status">Loading map…</span>
-</div>
-<div id="side" class="panel">
-  <h2>miniHub GPS Map</h2>
-  <div class="section">
-    <div class="row"><button class="primary" id="start">◎ Start tracking</button><button id="stop" disabled>Stop</button></div>
-    <p class="small" id="gpsstatus">Press Start tracking and allow browser location access.</p>
+  <div id="map" aria-label="Interactive map"></div>
+
+  <div class="search-wrap">
+    <div class="searchbar">
+      <div class="brand-mark" title="miniHub Maps">⌖</div>
+      <input id="query" type="search" autocomplete="off" placeholder="Search places or addresses" aria-label="Search places" />
+      <button id="clear" aria-label="Clear search">×</button>
+    </div>
+    <div id="results" role="listbox" aria-label="Search suggestions"></div>
   </div>
-  <div class="section row">
-    <div style="flex:1"><div class="metric" id="speed">—</div><div class="metric-label">SPEED (KM/H)</div></div>
-    <div style="flex:1"><div class="metric" id="distance">0.00</div><div class="metric-label">TRIP (KM)</div></div>
+
+  <div class="map-actions">
+    <button class="map-btn" id="locate" title="Show my location" aria-label="Show my location">◎</button>
+    <button class="map-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+    <button class="map-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
   </div>
-  <div class="section">
-    <div class="row"><button id="save">Export route</button><button id="clear">Clear trail</button></div>
-    <p class="small" id="routeinfo">Route points are saved locally in this browser.</p>
+
+  <div id="route-card">
+    <div id="route-title">Destination selected</div>
+    <div id="route-meta">Allow location access to calculate a route from your position.</div>
+    <div class="route-actions">
+      <button class="action primary" id="directions">Directions</button>
+      <button class="action secondary" id="close-route">Close</button>
+    </div>
   </div>
-  <div class="section">
-    <div class="small"><b>Current position</b><br><span id="position">Not available</span></div>
-    <div class="small" style="margin-top:8px"><b>Map provider</b>: Carto Positron</div>
-  </div>
-  <div class="section small">
-    Map display: MapLibre GL JS. Map data & style: Carto & OpenStreetMap contributors.
-    GPS requires HTTPS (or localhost) and your permission.
-  </div>
-</div>
-<button id="theme-toggle" title="Toggle dark/light theme" aria-label="Toggle dark/light theme">🌓</button>
-<button id="locate" title="Go to my location" aria-label="Go to my location">◎</button>
-<div id="bottom">MapLibre GL JS · Drag to move · Scroll to zoom</div>
-<div id="toast"></div>
-<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
-<script>
-(() => {
-'use strict';
-const $=id=>document.getElementById(id);
-let map, marker=null, tracking=false, watchId=null, points=[], lastPos=null, trip=0, toastTimer;
-function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3000)}
-function saveState(){try{localStorage.setItem('minihub-gps-state',JSON.stringify({points,trip}))}catch(e){}}
-function loadState(){try{const s=JSON.parse(localStorage.getItem('minihub-gps-state')||'{}');points=Array.isArray(s.points)?s.points:[];trip=Number(s.trip)||0;if(points.length)lastPos=points[points.length-1];$('distance').textContent=trip.toFixed(2);$('routeinfo').textContent=points.length+' recorded points';}catch(e){}}
-function distance(a,b,c,d){const R=6371,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),v=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(v))}
-function updateRoute(){
- if(!map||!map.isStyleLoaded())return;
- const coords=points.map(p=>[p.lon,p.lat]);
- const data={type:'Feature',geometry:{type:'LineString',coordinates:coords.length>1?coords:[]},properties:{}};
- const source=map.getSource('route');
- if(source)source.setData(data);
-}
-function setMarker(lat,lon){
- const el=document.createElement('div');el.className='gps-marker';
- if(!marker){marker=new maplibregl.Marker({element:el}).setLngLat([lon,lat]).addTo(map)}
- else marker.setLngLat([lon,lat]);
-}
-function updatePosition(pos){
- const c=pos.coords,p={lat:c.latitude,lon:c.longitude,time:pos.timestamp,accuracy:c.accuracy};
- lastPos=p;
- if(points.length){const prev=points[points.length-1],d=distance(prev.lat,prev.lon,p.lat,p.lon);if(d>0.003&&d<2){trip+=d;points.push(p);saveState();updateRoute()}}
- else{points.push(p);saveState();updateRoute()}
- setMarker(p.lat,p.lon);
- $('speed').textContent=c.speed==null?'—':(c.speed*3.6).toFixed(1);
- $('distance').textContent=trip.toFixed(2);
- $('position').textContent=`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)} · ±${Math.round(c.accuracy)} m`;
- $('gpsstatus').textContent=`GPS active · accuracy ±${Math.round(c.accuracy)} m`;
- $('routeinfo').textContent=points.length+' recorded points';
- if(points.length===1)map.easeTo({center:[p.lon,p.lat],zoom:16});
-}
-function gpsError(err){
- const msg=err.code===1?'Location permission denied. Allow location access in browser settings.':err.code===2?'Position unavailable. Check your device location settings.':'GPS timed out. Try again.';
- $('gpsstatus').textContent=msg;toast(msg);
-}
-$('start').onclick=()=>{
- if(!navigator.geolocation){toast('Geolocation is not supported by this browser');return}
- if(!window.isSecureContext){toast('GPS needs HTTPS or localhost.');return}
- tracking=true;$('start').disabled=true;$('stop').disabled=false;$('gpsstatus').textContent='Waiting for GPS…';
- watchId=navigator.geolocation.watchPosition(updatePosition,gpsError,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
-};
-$('stop').onclick=()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;tracking=false;$('start').disabled=false;$('stop').disabled=true;$('gpsstatus').textContent='Tracking stopped'};
-$('locate').onclick=()=>{if(lastPos)map.flyTo({center:[lastPos.lon,lastPos.lat],zoom:Math.max(map.getZoom(),16)});else toast('Start tracking to find your location')};
-$('theme-toggle').onclick=()=>{
- const current=document.documentElement.getAttribute('data-theme');
- const next=current==='dark'?'light':'dark';
- document.documentElement.setAttribute('data-theme',next);
- localStorage.setItem('minihub-theme',next);
-};
-if(localStorage.getItem('minihub-theme')==='dark'){document.documentElement.setAttribute('data-theme','dark')}
-$('go').onclick=()=>{const m=$('coords').value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);if(!m){toast('Enter coordinates as latitude, longitude');return}const lat=+m[1],lon=+m[2];if(Math.abs(lat)>90||Math.abs(lon)>180){toast('Coordinates are out of range');return}map.flyTo({center:[lon,lat],zoom:15});toast('Moved to selected coordinates')};
-$('coords').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
-$('clear').onclick=()=>{if(!confirm('Clear the recorded route from this browser?'))return;points=[];trip=0;lastPos=null;if(marker){marker.remove();marker=null}$('distance').textContent='0.00';$('speed').textContent='—';$('position').textContent='Not available';$('routeinfo').textContent='Trail cleared';saveState();updateRoute()};
-$('save').onclick=()=>{if(!points.length){toast('There is no route to export yet');return}const blob=new Blob([JSON.stringify({savedAt:new Date().toISOString(),points,tripKm:trip},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='minihub-gps-route-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Route exported as JSON')};
-if(!window.maplibregl){$('status').textContent='Map library failed to load';toast('Could not load MapLibre.');return}
-map=new maplibregl.Map({
- container:'map',
- style:'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
- center:[77.2090,28.6139],
- zoom:12,
- attributionControl:true
-});
-map.addControl(new maplibregl.NavigationControl({showCompass:true}),'bottom-right');
-map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-left');
-map.on('load',()=>{
- $('status').textContent='Online map ready';
- map.addSource('route',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]},properties:{}}});
- map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1a73e8','line-width':5,'line-opacity':0.9}});
- updateRoute();
- if(lastPos){setMarker(lastPos.lat,lastPos.lon)}
-});
-map.on('error',e=>{if(e&&e.error)console.warn('MapLibre:',e.error);$('status').textContent='Map loading issue';});
-map.on('idle',()=>{if(map.isStyleLoaded())$('status').textContent='Online map ready'});
-loadState();
-})();
-</script>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="attribution-note">Search: Photon · Routes: OSRM demo</div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    // MapLibre displays OpenFreeMap tiles. No location is accessed until the user taps ◎.
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [78.9629, 20.5937],
+      zoom: 4.2,
+      minZoom: 2,
+      maxZoom: 19
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+
+    const input = document.getElementById('query');
+    const results = document.getElementById('results');
+    const clearBtn = document.getElementById('clear');
+    const routeCard = document.getElementById('route-card');
+    const toast = document.getElementById('toast');
+    let searchTimer = null;
+    let activeMarker = null;
+    let selectedPlace = null;
+    let userPosition = null;
+    let userMarker = null;
+    let toastTimer = null;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.style.display = 'none', 3500);
+    }
+    function hideResults() { results.style.display = 'none'; }
+    function setStatus(message) {
+      results.innerHTML = '<div class="status">' + message + '</div>';
+      results.style.display = 'block';
+    }
+    function safeText(value) {
+      return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+    function labelFor(feature) {
+      const p = feature.properties || {};
+      return p.name || p.street || p.city || p.state || p.country || 'Unnamed place';
+    }
+    function detailFor(feature) {
+      const p = feature.properties || {};
+      return [p.street, p.housenumber, p.city || p.district || p.county, p.state, p.country].filter(Boolean).join(', ');
+    }
+
+    async function searchPlaces(query) {
+      if (query.trim().length < 2) { hideResults(); return; }
+      setStatus('Searching places…');
+      try {
+        const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query.trim()) + '&limit=7&lang=en';
+        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!response.ok) throw new Error('Search service unavailable');
+        const data = await response.json();
+        const features = data.features || [];
+        if (!features.length) { setStatus('No matching places found. Try another name.'); return; }
+        results.innerHTML = '';
+        features.forEach(feature => {
+          const title = labelFor(feature);
+          const detail = detailFor(feature) || (feature.properties && feature.properties.type) || 'Mapped place';
+          const button = document.createElement('button');
+          button.className = 'result';
+          button.type = 'button';
+          button.innerHTML = '<span class="pin">⌖</span><span><span class="r-title">' + safeText(title) + '</span><span class="r-sub">' + safeText(detail) + '</span></span>';
+          button.addEventListener('click', () => choosePlace(feature));
+          results.appendChild(button);
+        });
+        results.style.display = 'block';
+      } catch (error) {
+        setStatus('Could not search right now. Check your internet connection and try again.');
+      }
+    }
+
+    function choosePlace(feature) {
+      const coords = feature.geometry && feature.geometry.coordinates;
+      if (!coords || !Number.isFinite(coords[0]) || !Number.isFinite(coords[1])) {
+        showToast('That result has no usable map coordinates.');
+        return;
+      }
+      selectedPlace = { coordinates: coords, name: labelFor(feature), detail: detailFor(feature) };
+      if (activeMarker) activeMarker.remove();
+      activeMarker = new maplibregl.Marker({ color: '#2678d4' }).setLngLat(coords).addTo(map);
+      map.flyTo({ center: coords, zoom: 15, speed: 1.15, curve: 1.35 });
+      input.value = selectedPlace.name;
+      clearBtn.style.display = 'block';
+      hideResults();
+      document.getElementById('route-title').textContent = selectedPlace.name;
+      document.getElementById('route-meta').textContent = selectedPlace.detail || 'Destination selected';
+      routeCard.style.display = 'block';
+    }
+
+    input.addEventListener('input', () => {
+      clearBtn.style.display = input.value ? 'block' : 'none';
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => searchPlaces(input.value), 300);
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') hideResults();
+      if (event.key === 'Enter') {
+        const first = results.querySelector('.result');
+        if (first) first.click();
+        else searchPlaces(input.value);
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.search-wrap')) hideResults();
+    });
+    clearBtn.addEventListener('click', () => {
+      input.value = '';
+      clearBtn.style.display = 'none';
+      hideResults();
+      input.focus();
+    });
+
+    document.getElementById('zoom-in').addEventListener('click', () => map.zoomIn());
+    document.getElementById('zoom-out').addEventListener('click', () => map.zoomOut());
+
+    document.getElementById('locate').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showToast('Location is not supported by this browser.');
+        return;
+      }
+      showToast('Requesting location permission…');
+      navigator.geolocation.getCurrentPosition(position => {
+        userPosition = [position.coords.longitude, position.coords.latitude];
+        if (userMarker) userMarker.remove();
+        userMarker = new maplibregl.Marker({ color: '#15945b' })
+          .setLngLat(userPosition)
+          .setPopup(new maplibregl.Popup({ offset: 25 }).setText('Your location'))
+          .addTo(map);
+        map.flyTo({ center: userPosition, zoom: 15 });
+        showToast('Your location is shown on this map.');
+      }, error => {
+        const message = error.code === 1 ? 'Location permission was denied.' :
+          error.code === 2 ? 'Your location could not be determined.' : 'Location request timed out.';
+        showToast(message);
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+    });
+
+    function removeRoute() {
+      if (map.getLayer('route-line')) map.removeLayer('route-line');
+      if (map.getSource('route-source')) map.removeSource('route-source');
+    }
+
+    document.getElementById('directions').addEventListener('click', async () => {
+      if (!selectedPlace) return;
+      if (!userPosition) {
+        showToast('Tap ◎ and allow location access first.');
+        return;
+      }
+      const button = document.getElementById('directions');
+      button.disabled = true;
+      button.textContent = 'Finding route…';
+      try {
+        const start = userPosition.join(',');
+        const end = selectedPlace.coordinates.join(',');
+        const url = `https://router.project-osrm.org/route/v1/driving/${start};${end}?overview=full&geometries=geojson&steps=true`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Route service unavailable');
+        const data = await response.json();
+        if (data.code !== 'Ok' || !data.routes || !data.routes.length) throw new Error('No route found');
+        removeRoute();
+        map.addSource('route-source', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: data.routes[0].geometry } });
+        map.addLayer({ id: 'route-line', type: 'line', source: 'route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#2678d4', 'line-width': 5, 'line-opacity': 0.9 } });
+        const bounds = new maplibregl.LngLatBounds();
+        data.routes[0].geometry.coordinates.forEach(coord => bounds.extend(coord));
+        map.fitBounds(bounds, { padding: { top: 90, bottom: 110, left: 45, right: 65 }, maxZoom: 15, duration: 900 });
+        const km = (data.routes[0].distance / 1000).toFixed(1);
+        const mins = Math.round(data.routes[0].duration / 60);
+        document.getElementById('route-meta').textContent = `${km} km · about ${mins} min by car`;
+        button.textContent = 'Route shown';
+      } catch (error) {
+        showToast('Could not calculate a route. Try again later.');
+        button.textContent = 'Directions';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    document.getElementById('close-route').addEventListener('click', () => {
+      routeCard.style.display = 'none';
+      removeRoute();
+    });
+  </script>
 </body>
 </html>
