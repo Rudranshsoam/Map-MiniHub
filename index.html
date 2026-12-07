@@ -60,7 +60,7 @@
     #travel-menu .mode { text-align:left; border:0; background:transparent; padding:10px; }
     #travel-menu .mode.active { background:#e8f2fc; }
     .user-arrow { width:34px; height:34px; display:grid; place-items:center; transform-origin:center; }
-    .user-arrow svg { width:34px; height:34px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); transition:transform .18s linear; }
+    .user-arrow svg { width:34px; height:34px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); transform-origin:50% 50%; transition:transform .22s linear; will-change:transform; }
     .user-arrow .arrow-shape { fill:#176fd1; stroke:#fff; stroke-width:2.5; stroke-linejoin:round; }
 
     .action { border:0; border-radius:10px; padding:9px 12px; font-weight:650; font-size:13px; cursor:pointer; }
@@ -106,7 +106,8 @@
   </div>
 
   <div class="map-actions">
-    <button class="map-btn" id="locate" title="Show my location" aria-label="Show my location">◎</button>
+    <button class="map-btn" id="recenter" title="Recenter on my location" aria-label="Recenter on my location">⌖</button>
+    <button class="map-btn" id="locate" title="Start live location" aria-label="Start live location">◎</button>
     <button class="map-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
     <button class="map-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
   </div>
@@ -158,6 +159,8 @@
     let lastRerouteAt = 0;
     let offRouteReadings = 0;
     let currentHeading = 0;
+    let previousGpsFix = null;
+    let markerAnimationFrame = null;
     let routeSteps = [];
     let routeTotalDistance = 0;
     let routeTotalDuration = 0;
@@ -271,9 +274,30 @@
     }
     function updateArrowHeading(degrees) {
       if (!Number.isFinite(degrees)) return;
-      currentHeading = degrees;
+      currentHeading = ((degrees % 360) + 360) % 360;
       const arrow = userMarker && userMarker.getElement().querySelector('.user-arrow svg');
-      if (arrow) arrow.style.transform = `rotate(${degrees}deg)`;
+      if (arrow) arrow.style.transform = `rotate(${currentHeading}deg)`;
+    }
+    function bearingBetween(a, b) {
+      const rad = v => v * Math.PI / 180;
+      const p1 = rad(a[1]), p2 = rad(b[1]), dl = rad(b[0] - a[0]);
+      const y = Math.sin(dl) * Math.cos(p2);
+      const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+    function moveMarkerSmoothly(from, to) {
+      if (!userMarker) return;
+      if (markerAnimationFrame) cancelAnimationFrame(markerAnimationFrame);
+      const started = performance.now(), duration = 650;
+      const dLon = to[0] - from[0], dLat = to[1] - from[1];
+      const step = now => {
+        const t = Math.min(1, (now - started) / duration);
+        const eased = t * (2 - t);
+        userMarker.setLngLat([from[0] + dLon * eased, from[1] + dLat * eased]);
+        if (t < 1) markerAnimationFrame = requestAnimationFrame(step);
+        else markerAnimationFrame = null;
+      };
+      markerAnimationFrame = requestAnimationFrame(step);
     }
     function speakInstruction(text) {
       if (!voiceEnabled || !('speechSynthesis' in window) || !text) return;
@@ -357,23 +381,33 @@
 
     function handlePosition(position) {
       const c = position.coords;
-      userPosition = [c.longitude, c.latitude];
+      const nextPosition = [c.longitude, c.latitude];
+      const priorFix = previousGpsFix;
+      userPosition = nextPosition;
       if (!userMarker) {
-        userMarker = new maplibregl.Marker({ element: makeUserArrow(), anchor:'center' })
+        userMarker = new maplibregl.Marker({ element: makeUserArrow(), anchor:'center', rotationAlignment:'map' })
           .setLngLat(userPosition)
           .setPopup(new maplibregl.Popup({ offset: 22 }).setText('Your location'))
           .addTo(map);
-      } else userMarker.setLngLat(userPosition);
-      // Use GPS course only: the arrow follows actual movement, never the phone's compass.
-      // When stopped or GPS has no course, keep the last valid movement direction.
-      if (c.heading !== null && Number.isFinite(c.heading) && c.speed !== null && c.speed > 0.8) updateArrowHeading(c.heading);
+        updateArrowHeading(currentHeading);
+      } else {
+        const moved = priorFix ? distanceMeters(priorFix, nextPosition) : 0;
+        if (priorFix && moved >= 2.5) {
+          // Derive direction from consecutive GPS positions; this works even when GPS heading is null.
+          updateArrowHeading(bearingBetween(priorFix, nextPosition));
+        } else if (c.heading !== null && Number.isFinite(c.heading) && c.speed !== null && c.speed > 1.2) {
+          updateArrowHeading(c.heading);
+        }
+        moveMarkerSmoothly(priorFix || userMarker.getLngLat().toArray(), nextPosition);
+      }
+      previousGpsFix = nextPosition;
       maybeReroute(position);
       updateLiveNavigation();
       if (routeCoordinates.length) lookupSpeedLimit();
     }
     function startLocationTracking() {
       if (!navigator.geolocation) { showToast('Location is not supported by this browser.'); return; }
-      if (watchId !== null) { map.easeTo({ center:userPosition, zoom:16 }); showToast('Live location is already on.'); return; }
+      if (watchId !== null) { if (userPosition) map.flyTo({ center:userPosition, zoom:16 }); showToast('Live location is already on.'); return; }
       showToast('Requesting location permission…');
       watchId = navigator.geolocation.watchPosition(position => {
         handlePosition(position);
@@ -384,9 +418,18 @@
         watchId = null;
         const message = error.code === 1 ? 'Location permission was denied.' : error.code === 2 ? 'Your location could not be determined.' : 'Location request timed out.';
         showToast(message);
-      }, { enableHighAccuracy:true, timeout:20000, maximumAge:3000 });
+      }, { enableHighAccuracy:true, timeout:12000, maximumAge:0 });
     }
     document.getElementById('locate').addEventListener('click', startLocationTracking);
+    document.getElementById('recenter').addEventListener('click', () => {
+      if (!userPosition) {
+        showToast('Turn on live location first.');
+        startLocationTracking();
+        return;
+      }
+      map.flyTo({ center:userPosition, zoom:17, speed:1.35, curve:1.2 });
+      showToast('Map centered on your location.');
+    });
 
     function removeRoute() {
       routeCoordinates = [];
